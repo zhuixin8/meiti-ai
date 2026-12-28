@@ -1,4 +1,4 @@
-name: Publish Edge multi-arch images
+name: Publish signed Edge images
 
 on:
   release:
@@ -8,6 +8,9 @@ on:
       tag:
         description: Edge release tag (for example edge-v1.1.6)
         required: true
+      draft_id:
+        description: Optional draft release ID for publishing before website activation
+        required: false
 
 permissions:
   contents: read
@@ -18,6 +21,9 @@ jobs:
     if: startsWith(github.event.release.tag_name || inputs.tag, 'edge-v')
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
+    permissions:
+      contents: write
+      packages: write
     strategy:
       fail-fast: false
       matrix:
@@ -29,8 +35,19 @@ jobs:
     env:
       RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
       IMAGE_ARCH: ${{ matrix.arch }}
+      DRAFT_ID: ${{ inputs.draft_id }}
     steps:
+      - name: Select supported architecture
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^edge-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          VERSION="${RELEASE_TAG#edge-v}"
+          if [ "$IMAGE_ARCH" = arm64 ] && [ "$(printf '%s\n' 1.1.8 "$VERSION" | sort -V | head -n 1)" = 1.1.8 ]; then
+            echo 'EDGE_SKIP=true' >> "$GITHUB_ENV"
+          fi
+
       - name: Download and verify signed image archive
+        if: env.EDGE_SKIP != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -38,18 +55,38 @@ jobs:
           [[ "$RELEASE_TAG" =~ ^edge-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           VERSION="${RELEASE_TAG#edge-v}"
           ARCHIVE="alqq-edge-agent-${VERSION}-linux-${IMAGE_ARCH}.tar.gz"
-          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-            --pattern "$ARCHIVE" --pattern "$ARCHIVE.sha256" \
-            --pattern "$ARCHIVE.sig" --pattern release-signing-public.pem
+          if [ -n "$DRAFT_ID" ]; then
+            [[ "$DRAFT_ID" =~ ^[0-9]+$ ]]
+            release=$(gh api "repos/$GITHUB_REPOSITORY/releases/$DRAFT_ID")
+            jq -e --arg tag "$RELEASE_TAG" '.draft == true and .tag_name == $tag' <<< "$release" >/dev/null
+            for file in "$ARCHIVE" "$ARCHIVE.sha256" "$ARCHIVE.sig" release-signing-public.pem; do
+              asset=$(jq -er --arg name "$file" '.assets[] | select(.name==$name and .state=="uploaded").id' <<< "$release")
+              gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > "$file"
+            done
+          else
+            gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+              --pattern "$ARCHIVE" --pattern "$ARCHIVE.sha256" \
+              --pattern "$ARCHIVE.sig" --pattern release-signing-public.pem
+          fi
           KEY_HASH="$(openssl pkey -pubin -in release-signing-public.pem -outform DER | sha256sum | cut -d ' ' -f1)"
-          test "$KEY_HASH" = d3299865b968a244cdb1fcc563053c39a0c7576f2d43ad25a4f45216863893d9
-          sha256sum -c "$ARCHIVE.sha256"
+          SIGNED_FILE="$ARCHIVE"
+          if [ "$(printf '%s\n' 1.2.2 "$VERSION" | sort -V | head -n 1)" = 1.2.2 ]; then
+            test "$KEY_HASH" = 030fe9033cb6910441e595cf253901d0d24a890379c6df5d1abed6755148a743
+            SIGNED_FILE="$ARCHIVE.sha256"
+            read -r digest file < "$SIGNED_FILE"
+            [[ "$digest" =~ ^[a-f0-9]{64}$ && "$file" = "$ARCHIVE" ]]
+            cmp -s "$SIGNED_FILE" <(printf '%s  %s\n' "$digest" "$ARCHIVE")
+          else
+            test "$KEY_HASH" = d3299865b968a244cdb1fcc563053c39a0c7576f2d43ad25a4f45216863893d9
+          fi
           openssl pkeyutl -verify -pubin -inkey release-signing-public.pem -rawin \
-            -in "$ARCHIVE" -sigfile "$ARCHIVE.sig"
+            -in "$SIGNED_FILE" -sigfile "$ARCHIVE.sig"
+          sha256sum -c "$ARCHIVE.sha256"
           gzip -dc "$ARCHIVE" | docker load
           test "$(docker image inspect --format '{{.Architecture}}' "alqq/edge-agent:${VERSION}")" = "$IMAGE_ARCH"
 
       - name: Verify browser on native architecture
+        if: env.EDGE_SKIP != 'true'
         run: |
           set -euo pipefail
           VERSION="${RELEASE_TAG#edge-v}"
@@ -77,6 +114,7 @@ jobs:
           '
 
       - name: Publish architecture image
+        if: env.EDGE_SKIP != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -102,5 +140,8 @@ jobs:
           VERSION="${RELEASE_TAG#edge-v}"
           IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/alqq-edge-agent"
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker buildx imagetools create --tag "${IMAGE}:${VERSION}" \
-            "${IMAGE}:${VERSION}-amd64" "${IMAGE}:${VERSION}-arm64"
+          if [ "$(printf '%s\n' 1.1.8 "$VERSION" | sort -V | head -n 1)" = 1.1.8 ]; then
+            docker buildx imagetools create --prefer-index=false --tag "${IMAGE}:${VERSION}" "${IMAGE}:${VERSION}-amd64"
+          else
+            docker buildx imagetools create --tag "${IMAGE}:${VERSION}" "${IMAGE}:${VERSION}-amd64" "${IMAGE}:${VERSION}-arm64"
+          fi
