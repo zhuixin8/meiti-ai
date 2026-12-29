@@ -80,9 +80,9 @@ Windows 桌面端使用你的电脑和网络完成浏览器发布；网页端方
 
 账号、计划、内容与日志统一在 [ALQQ 主站](https://www.alqq.cn/) 管理；节点需要对应套餐或授权。
 
-公开安装版为 [**Edge 1.1.8**](https://github.com/zhuixin8/meiti-ai/releases/tag/edge-v1.1.8)，适用于 **Linux x64（amd64）**，与 Windows 桌面端分别安装和升级。
+公开安装版为 [**Edge 1.2.2**](https://github.com/zhuixin8/meiti-ai/releases/tag/edge-v1.2.2)，适用于 **Linux x64（amd64）**，与 Windows 桌面端分别安装和升级。
 
-Edge 1.2.2 已在受控节点验证完整镜像升级、配对数据保留、生产轮询和隔离回执恢复。公开安装请使用上面的 1.1.8 入口。
+Edge 1.2.2 启用新的 Edge 专用签名。旧节点请使用本版安装器执行 `upgrade`。已验证旧节点保留配对数据，以及百家号的定时发布、状态回查和测试帖删除。
 
 <details>
 <summary>安装与日常管理</summary>
@@ -93,7 +93,7 @@ Edge 1.2.2 已在受控节点验证完整镜像升级、配对数据保留、生
 2. 在宝塔终端或 Linux SSH 中运行：
 
 ```bash
-curl -fsSL https://github.com/zhuixin8/meiti-ai/releases/download/edge-v1.1.8/install-edge.sh -o install-edge.sh
+curl -fsSL https://github.com/zhuixin8/meiti-ai/releases/download/edge-v1.2.2/install-edge.sh -o install-edge.sh
 # 阅读脚本并确认服务器架构、来源和安装范围后再执行
 sudo bash install-edge.sh
 ```
@@ -302,7 +302,7 @@ ALQQ 支持免费注册，桌面端可免费下载。
 
 **发布设置 API**：先按文章、动态或视频发现当前字段、分类和契约版本，再进行只读预检；账号预设和本次覆盖分别处理，任务使用冻结设置。预检不上传、不发表作品，也不保证平台审核通过。
 
-**API 视频发布**：只接受实际执行端已经存在的 `localVideoPath`，不提供远程视频直链下载；封面使用本地 `coverImagePath`，非空 `videoUrl` / `coverImageUrl` 明确拒绝。默认由本人在线桌面执行；Linux 节点必须具备新版文件能力、专用视频目录、账号绑定及调用权限。公开 Edge 1.1.8 不能仅凭版本名视为满足新能力。调用方电脑路径不能当作远程节点路径。YouTube 仍仅限桌面，`executor=web` 不支持视频。
+**API 视频发布**只接受实际执行端已经存在的 `localVideoPath`，封面使用本地 `coverImagePath`。默认由本人在线桌面执行。Linux 节点需要支持本地视频文件、配置专用视频目录并具备账号绑定和调用权限。YouTube 仍仅限桌面，`executor=web` 不支持视频。
 
 字段、限制和示例以 [在线 API 文档](https://www.alqq.cn/api-docs) 与 [接口参考](https://www.alqq.cn/api/openapi/v1/reference)为准，旧直链示例不再作为当前契约。
 
@@ -386,13 +386,13 @@ ALQQ 是专有软件，个人可按许可免费使用，软件业务源码不公
 
 Create article drafts from topics or reference material, adjust the writing style, add images, then publish to selected accounts. ALQQ also supports short posts, video uploads, account presets and scheduled tasks. Integrations cover **22 content platforms plus PbootCMS and InnoShop**; available content types vary by platform. **Video publishing is supported on 19 platforms. In the user interface, video publishing is available only in the Windows desktop app, not just for YouTube. Local video files require the desktop app.** YouTube account presets include visibility, audience, tags, category and description.
 
-**OpenAPI video publishing:** use an existing `localVideoPath` on the selected executor, with a local `coverImagePath` when needed. Remote video and cover URLs are not accepted. Linux nodes require the appropriate file capability, account binding and API permission; the public Edge 1.1.8 package should not be assumed to meet newer capabilities. Web execution does not support video, and YouTube remains desktop-only.
+**OpenAPI video publishing** uses an existing `localVideoPath` on the selected executor and a local `coverImagePath` when needed. Linux nodes require the appropriate file capability, account binding and API permission. Video requires a local executor, and YouTube remains desktop-only.
 
 Use the **web app** for content and account management, the **Windows desktop app** to publish from your own computer, or a **Linux execution node** for tasks on your own server.
 
 **Desktop 2.1.14** is available for Windows 10 and 11 x64. It improves startup when system tray initialization fails and helps executors recover polling and result reporting after transient network errors. Save your work and let active tasks finish before running the full installer. [Official download](https://www.alqq.cn/download/desktop) · [GitHub release and checksums](RELEASE-2.1.14.md).
 
-Microsoft Store installations update through the [Store listing](https://apps.microsoft.com/detail/9P75HV6KJV0N?hl=zh-CN&gl=CN). Edge 1.1.8 remains the public Linux x64 download. The Edge 1.2.2 image upgrade was validated on a managed node.
+Microsoft Store installations update through the [Store listing](https://apps.microsoft.com/detail/9P75HV6KJV0N?hl=zh-CN&gl=CN). [Edge 1.2.2](https://github.com/zhuixin8/meiti-ai/releases/tag/edge-v1.2.2) is the public Linux x64 download. Use the 1.2.2 installer to upgrade a paired node to the new Edge signing key.
 
 WorkBuddy and Doubao can connect through user-authorized OAuth for draft submission and receipt queries, subject to ALQQ entitlements. Publishing requests require review in ALQQ; direct and scheduled MCP publishing are not currently open. The WorkBuddy creative expert remains under validation. See [development status](DEVELOPMENT.md).
 
